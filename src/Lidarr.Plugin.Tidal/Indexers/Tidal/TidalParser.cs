@@ -28,15 +28,12 @@ namespace NzbDrone.Core.Indexers.Tidal
                 torrentInfos.AddRange(task);
             }
 
+            var seenAlbumIds = jsonResponse.AlbumResults.Items.Select(album => album.Id).ToHashSet();
             foreach (var track in jsonResponse.TrackResults.Items)
             {
-                // make sure the album hasn't already been processed before doing this
-                if (!jsonResponse.AlbumResults.Items.Any(a => a.Id == track.Album.Id))
+                if (seenAlbumIds.Add(track.Album.Id))
                 {
-                    var processTrackTask = ProcessTrackAlbumResultAsync(track);
-                    processTrackTask.Wait();
-                    if (processTrackTask.Result != null)
-                        torrentInfos.AddRange(processTrackTask.Result);
+                    torrentInfos.AddRange(ProcessTrackAlbumResultAsync(track).GetAwaiter().GetResult());
                 }
             }
 
@@ -71,7 +68,7 @@ namespace NzbDrone.Core.Indexers.Tidal
             }
             catch (ResourceNotFoundException) // seems to occur in some cases, not sure why. i blame tidal
             {
-                return null;
+                return Array.Empty<ReleaseInfo>();
             }
         }
 

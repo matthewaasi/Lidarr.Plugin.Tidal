@@ -66,3 +66,5 @@ if (!rule.IsSatisfiedBy(other, null).Accepted)
     throw new Exception("Ambiguous album mappings must not be rejected on track count.");
 }
 Console.WriteLine("PASS: ambiguous album mapping");
+
+await TidalCountryChecks.Run();

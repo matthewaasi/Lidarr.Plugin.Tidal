@@ -17,16 +17,17 @@ env:
   # Disable sending usage data to Microsoft
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   PLUGIN_NAME: Lidarr.Plugin.Tidal
-  PLUGIN_VERSION: 10.2.0.${{ github.run_number }}
-  MINIMUM_LIDARR_VERSION: 3.0.0.4855
-  DOTNET_VERSION: 8.0.405
-  WarningsNotAsErrors: NU1902
+  PLUGIN_VERSION: 10.3.0.${{ github.run_number }}
+  MINIMUM_LIDARR_VERSION: 4.0.0.5247
+  DOTNET_VERSION: 10.0.404
+  # The pinned host reference carries ImageSharp audit warnings. It is excluded from the plugin ZIP.
+  WarningsNotAsErrors: NU1902;NU1903
 
 jobs:
   build:
     strategy:
       matrix:
-        framework: [ net8.0 ]
+        framework: [ net10.0 ]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,18 +52,11 @@ jobs:
           sed -i'' -e "s/<AssemblyVersion>[0-9.*]\+<\/AssemblyVersion>/<AssemblyVersion>$PLUGIN_VERSION<\/AssemblyVersion>/g" src/Directory.Build.props
           sed -i'' -e "s/<AssemblyConfiguration>[\$()A-Za-z-]\+<\/AssemblyConfiguration>/<AssemblyConfiguration>${{ steps.gen_meta.outputs.branch }}<\/AssemblyConfiguration>/g" src/Directory.Build.props
           sed -i'' -e "s/<AssemblyVersion>[0-9.*]\+<\/AssemblyVersion>/<AssemblyVersion>$MINIMUM_LIDARR_VERSION<\/AssemblyVersion>/g" ext/Lidarr/src/Directory.Build.props
-      - name: Preserve pinned Lidarr build compatibility
-        run: |
-          # Lidarr.Core is only used as a build reference and by synthetic tests.
-          # The released archive contains no Lidarr or ImageSharp assemblies.
-          # Keep the upstream ImageSharp audit findings visible as warnings in
-          # that project, rather than changing the host's dependency versions.
-          sed -i '/<TargetFrameworks>net8.0<\/TargetFrameworks>/a\    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1903</WarningsNotAsErrors>' ext/Lidarr/src/NzbDrone.Core/Lidarr.Core.csproj
       - name: Build
         run: |
           dotnet restore src/*.sln
           dotnet build src/*.sln -c Release -f ${{ matrix.framework }}
-      - name: Test track-count validation
+      - name: Test plugin regressions
         run: |
           dotnet restore tests/CompletenessChecks/CompletenessChecks.csproj --configfile src/NuGet.config
           dotnet build tests/CompletenessChecks/CompletenessChecks.csproj --no-restore -c Release
@@ -71,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.PLUGIN_NAME }}.${{ matrix.framework }}
-          path: ./_plugins/net8.0/${{ env.PLUGIN_NAME }}/${{ env.PLUGIN_NAME }}.*
+          path: ./_plugins/net10.0/${{ env.PLUGIN_NAME }}/${{ env.PLUGIN_NAME }}.*
       - name: Generate Changelog
         if: github.ref == 'refs/heads/main'
         run: |
@@ -79,7 +73,7 @@ jobs:
           if previous_tag=$(git describe --tags --abbrev=0 2>/dev/null); then
             git log --oneline "${previous_tag}..HEAD" | awk '{print "- " substr($0, index($0,$2))}' >> changelog.txt
           else
-            echo "- Added search-time track-count validation." >> changelog.txt
+            echo "- Fixed Tidal requests with a missing country code." >> changelog.txt
           fi
           echo "Minimum Lidarr Version: $MINIMUM_LIDARR_VERSION" >> changelog.txt
       - name: Display Changelog
@@ -88,8 +82,7 @@ jobs:
       - name: Zip Plugin
         if: github.ref == 'refs/heads/main'
         run: |
-          sudo apt update && sudo apt install -y p7zip-full
-          7z a -tzip ${{ env.PLUGIN_NAME }}.net8.0.zip ./_plugins/net8.0/${{ env.PLUGIN_NAME }}/${{ env.PLUGIN_NAME }}.*
+          zip -j "$PLUGIN_NAME.net10.0.zip" "_plugins/net10.0/$PLUGIN_NAME/$PLUGIN_NAME".*
       - name: Upload Release Asset
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
@@ -97,7 +90,7 @@ jobs:
           tag_name: ${{ env.PLUGIN_VERSION }}
           name: ${{ env.PLUGIN_VERSION }}
           body_path: changelog.txt
-          draft: true
+          draft: false
           prerelease: false
           files: |
-            ${{ env.PLUGIN_NAME }}.net8.0.zip
+            ${{ env.PLUGIN_NAME }}.net10.0.zip

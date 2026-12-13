@@ -70,6 +70,11 @@ public class TidalUser
     public string TokenType => _data.TokenType;
 
     public long UserId => _data.UserId;
-    public string CountryCode => _sessionInfo?.CountryCode ?? "";
+    public const string DefaultCountryCode = "US";
+
+    public string CountryCode =>
+        !string.IsNullOrWhiteSpace(_sessionInfo?.CountryCode) ? _sessionInfo.CountryCode :
+        !string.IsNullOrWhiteSpace(_data.User?.CountryCode) ? _data.User.CountryCode :
+        DefaultCountryCode;
     public string SessionID => _sessionInfo?.SessionId ?? "";
 }

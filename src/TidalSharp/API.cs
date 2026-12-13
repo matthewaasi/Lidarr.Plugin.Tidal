@@ -79,7 +79,8 @@ public class API
         Dictionary<string, string>? urlParameters = null,
         Dictionary<string, string>? headers = null,
         string? baseUrl = null,
-        CancellationToken token = default
+        CancellationToken token = default,
+        int retriesRemaining = 3
     )
     {
         // currently the method is ignored, but that doesn't matter much since it's all GET
@@ -91,7 +92,7 @@ public class API
         headers ??= [];
         urlParameters ??= [];
         urlParameters["sessionId"] = _activeUser?.SessionID ?? "";
-        urlParameters["countryCode"] = _activeUser?.CountryCode ?? "";
+        urlParameters["countryCode"] = _activeUser?.CountryCode ?? TidalUser.DefaultCountryCode;
         urlParameters["limit"] = _session.ItemLimit.ToString();
 
         if (_activeUser != null)
@@ -115,21 +116,24 @@ public class API
         // this is a side-precaution, in my testing it wouldn't happen assuming lidarr is properly rate limiting
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            await Task.Delay(Random.Shared.Next(100, 1000));
-            return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token);
+            if (retriesRemaining == 0)
+                throw new APIException("Tidal rate limit persisted after three retries.");
+
+            await Task.Delay(Random.Shared.Next(100, 1000), token);
+            return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1);
         }
 
         string resp = response.Content;
         JObject json = JObject.Parse(resp);
 
-        if (response.HasHttpError && !string.IsNullOrEmpty(_activeUser?.RefreshToken))
+        if (response.HasHttpError && retriesRemaining > 0 && !string.IsNullOrEmpty(_activeUser?.RefreshToken))
         {
             string? userMessage = json.GetValue("userMessage")?.ToString();
             if (userMessage != null && userMessage.Contains("The token has expired."))
             {
                 bool refreshed = await _session.AttemptTokenRefresh(_activeUser, token);
                 if (refreshed)
-                    return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token);
+                    return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1);
             }
         }
 
