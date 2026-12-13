@@ -33,7 +33,8 @@ public class API
         }
     }
 
-    public async Task<JObject> GetAlbum(string id, CancellationToken token = default) => await Call(HttpMethod.Get, $"albums/{id}", token: token);
+    public Task<JObject> GetAlbum(string id, CancellationToken token = default, bool retryOnRateLimit = true) =>
+        Call(HttpMethod.Get, $"albums/{id}", token: token, retryOnRateLimit: retryOnRateLimit);
     public async Task<JObject> GetAlbumTracks(string id, CancellationToken token = default) => await Call(HttpMethod.Get, $"albums/{id}/tracks", token: token);
 
     public async Task<JObject> GetArtist(string id, CancellationToken token = default) => await Call(HttpMethod.Get, $"artists/{id}", token: token);
@@ -80,7 +81,8 @@ public class API
         Dictionary<string, string>? headers = null,
         string? baseUrl = null,
         CancellationToken token = default,
-        int retriesRemaining = 3
+        int retriesRemaining = 3,
+        bool retryOnRateLimit = true
     )
     {
         // currently the method is ignored, but that doesn't matter much since it's all GET
@@ -116,11 +118,11 @@ public class API
         // this is a side-precaution, in my testing it wouldn't happen assuming lidarr is properly rate limiting
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
         {
-            if (retriesRemaining == 0)
-                throw new APIException("Tidal rate limit persisted after three retries.");
+            if (!retryOnRateLimit || retriesRemaining == 0)
+                throw new RateLimitedException();
 
             await Task.Delay(Random.Shared.Next(100, 1000), token);
-            return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1);
+            return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1, retryOnRateLimit);
         }
 
         string resp = response.Content;
@@ -133,7 +135,7 @@ public class API
             {
                 bool refreshed = await _session.AttemptTokenRefresh(_activeUser, token);
                 if (refreshed)
-                    return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1);
+                    return await Call(method, path, formParameters, urlParameters, headers, baseUrl, token, retriesRemaining - 1, retryOnRateLimit);
             }
         }
 

@@ -2,6 +2,8 @@ using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using NzbDrone.Common.Http;
+using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Indexers.Tidal;
 using NzbDrone.Plugin.Tidal;
 using TidalSharp.Exceptions;
 
@@ -55,10 +57,31 @@ public static class TidalCountryChecks
                 await tidal.Client.API.GetAlbum("123");
                 throw new Exception("Expected a Tidal rate limit failure.");
             }
-            catch (APIException) when (handler.AlbumRequests - albumRequestsBeforeRetry == 4)
+            catch (RateLimitedException) when (handler.AlbumRequests - albumRequestsBeforeRetry == 4)
             {
                 Console.WriteLine("PASS: Tidal rate limit stops after three retries");
             }
+
+            var search = new IndexerRequest("https://api.tidal.com/v1/search", HttpAccept.Json);
+            var response = new IndexerResponse(search, new HttpResponse(search.HttpRequest, new HttpHeader(), """
+                {
+                    "albums": { "items": [{ "id": 10, "title": "Direct match", "audioQuality": "LOSSLESS",
+                        "mediaMetadata": { "tags": ["LOSSLESS"] }, "artists": [{ "name": "Artist" }] }] },
+                    "tracks": { "items": [{ "album": { "id": 20 } }, { "album": { "id": 30 } }] }
+                }
+                """));
+            var parser = new TidalParser();
+            albumRequestsBeforeRetry = handler.AlbumRequests;
+            var firstPage = parser.ParseResponse(response);
+            var nextPage = parser.ParseResponse(response);
+            if (firstPage.Count != 3 || nextPage.Count != 3 ||
+                firstPage.Any(release => release.Album != "Direct match") ||
+                handler.AlbumRequests - albumRequestsBeforeRetry != 1)
+            {
+                throw new Exception("Expected direct album matches to survive one rate-limited lookup with no retry.");
+            }
+
+            Console.WriteLine("PASS: Tidal search retains direct albums and skips optional lookups after a rate limit");
         }
         finally
         {

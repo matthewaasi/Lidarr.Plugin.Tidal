@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using NLog;
 using NzbDrone.Common.Http;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Plugin.Tidal;
@@ -13,6 +14,9 @@ namespace NzbDrone.Core.Indexers.Tidal
 {
     public class TidalParser : IParseIndexerResponse
     {
+        private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+        private bool _skipTrackAlbumLookups;
+
         public TidalIndexerSettings Settings { get; set; }
 
         public IList<ReleaseInfo> ParseResponse(IndexerResponse response)
@@ -31,9 +35,20 @@ namespace NzbDrone.Core.Indexers.Tidal
             var seenAlbumIds = jsonResponse.AlbumResults.Items.Select(album => album.Id).ToHashSet();
             foreach (var track in jsonResponse.TrackResults.Items)
             {
-                if (seenAlbumIds.Add(track.Album.Id))
+                if (_skipTrackAlbumLookups)
+                    break;
+
+                if (!seenAlbumIds.Add(track.Album.Id))
+                    continue;
+
+                try
                 {
                     torrentInfos.AddRange(ProcessTrackAlbumResultAsync(track).GetAwaiter().GetResult());
+                }
+                catch (RateLimitedException)
+                {
+                    _skipTrackAlbumLookups = true;
+                    Logger.Debug("Tidal rate-limited an optional album lookup. Keeping the available search results.");
                 }
             }
 
@@ -63,7 +78,9 @@ namespace NzbDrone.Core.Indexers.Tidal
         {
             try
             {
-                var album = (await TidalAPI.Instance.Client.API.GetAlbum(result.Album.Id)).ToObject<TidalSearchResponse.Album>(); // track albums hold much less data so we get the full one
+                // Track search hits contain only a partial album record.
+                var album = (await TidalAPI.Instance.Client.API.GetAlbum(result.Album.Id, retryOnRateLimit: false))
+                    .ToObject<TidalSearchResponse.Album>();
                 return ProcessAlbumResult(album);
             }
             catch (ResourceNotFoundException) // seems to occur in some cases, not sure why. i blame tidal

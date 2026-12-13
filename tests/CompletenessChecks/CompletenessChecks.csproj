@@ -7,6 +7,10 @@
   <ItemGroup>
     <ProjectReference Include="../../src/TidalSharp/TidalSharp.csproj" />
     <Compile Include="../../src/Lidarr.Plugin.Tidal/TidalAPI.cs" Link="TidalAPI.cs" />
+    <Compile Include="../../src/Lidarr.Plugin.Tidal/Indexers/Tidal/TidalParser.cs" Link="TidalParser.cs" />
+    <Compile Include="../../src/Lidarr.Plugin.Tidal/Indexers/Tidal/TidalSearchResponse.cs" Link="TidalSearchResponse.cs" />
+    <Compile Include="../../src/Lidarr.Plugin.Tidal/Indexers/Tidal/TidalSettings.cs" Link="TidalSettings.cs" />
+    <Compile Include="../../src/Lidarr.Plugin.Tidal/Indexers/TidalDownloadProtocol.cs" Link="TidalDownloadProtocol.cs" />
     <ProjectReference Include="../../ext/Lidarr/src/NzbDrone.Core/Lidarr.Core.csproj" />
     <ProjectReference Include="../../ext/Lidarr/src/NzbDrone.Common/Lidarr.Common.csproj" />
     <Compile Include="../../src/Lidarr.Plugin.Tidal/Indexers/Tidal/TidalReleaseInfo.cs" Link="TidalReleaseInfo.cs" />
