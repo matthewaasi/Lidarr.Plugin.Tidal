@@ -17,7 +17,7 @@ env:
   # Disable sending usage data to Microsoft
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   PLUGIN_NAME: Lidarr.Plugin.Tidal
-  PLUGIN_VERSION: 10.1.0.${{ github.run_number }}
+  PLUGIN_VERSION: 10.2.0.${{ github.run_number }}
   MINIMUM_LIDARR_VERSION: 3.0.0.4855
   DOTNET_VERSION: 8.0.405
 
@@ -54,6 +54,10 @@ jobs:
         run: |
           dotnet restore src/*.sln /p:WarningsNotAsErrors="NU1902"
           dotnet build src/*.sln /p:WarningsNotAsErrors="NU1902" -c Release -f ${{ matrix.framework }}
+      - name: Test track-count validation
+        run: |
+          dotnet restore tests/CompletenessChecks/CompletenessChecks.csproj --configfile src/NuGet.config /p:WarningsNotAsErrors="NU1902"
+          dotnet run --project tests/CompletenessChecks/CompletenessChecks.csproj --no-restore -c Release /p:WarningsNotAsErrors="NU1902"
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -63,7 +67,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           echo "Changelog:" > changelog.txt
-          git log --oneline $(git describe --tags --abbrev=0)..HEAD | awk '{print "- " substr($0, index($0,$2))}' >> changelog.txt
+          if previous_tag=$(git describe --tags --abbrev=0 2>/dev/null); then
+            git log --oneline "${previous_tag}..HEAD" | awk '{print "- " substr($0, index($0,$2))}' >> changelog.txt
+          else
+            echo "- Added search-time track-count validation." >> changelog.txt
+          fi
+          echo "Minimum Lidarr Version: $MINIMUM_LIDARR_VERSION" >> changelog.txt
       - name: Display Changelog
         if: github.ref == 'refs/heads/main'
         run: cat changelog.txt

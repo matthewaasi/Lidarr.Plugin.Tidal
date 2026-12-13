@@ -1,6 +1,8 @@
 # Tidal for Lidarr
 This plugin provides a Tidal indexer and downloader client for Lidarr.
 
+This fork of [TrevTV/Lidarr.Plugin.Tidal](https://github.com/TrevTV/Lidarr.Plugin.Tidal) adds search-time track-count validation inspired by [Lidarr.Plugin.Slskd](https://github.com/allquiet-hub/Lidarr.Plugin.Slskd).
+
 ## Installation
 This requires your Lidarr setup to be using the `plugins` branch. My docker-compose is setup like the following.
 ```yml
@@ -47,7 +49,7 @@ FROM ghcr.io/hotio/lidarr:pr-plugins
 RUN apk add --no-cache ffmpeg
 ```
 
-1. In Lidarr, go to `System -> Plugins`, paste `https://github.com/TrevTV/Lidarr.Plugin.Tidal` into the GitHub URL box, and press Install.
+1. In Lidarr, go to `System -> Plugins`, paste `https://github.com/matthewaasi/Lidarr.Plugin.Tidal` into the GitHub URL box, and press Install.
 2. Go into the Indexer settings and press Add. In the modal, choose `Tidal` (under Other at the bottom).
 3. Enter a path to use to store user data, press Test, it will error, press Cancel.
 4. Refresh the page, then re-open the Add screen and choose Tidal again.
@@ -62,6 +64,16 @@ RUN apk add --no-cache ffmpeg
    - Make sure to only enable the FFMPEG settings if you are sure that FFMPEG is available to Lidarr, it may cause issues otherwise.
 10. Go into the Profile settings and find the Delay Profiles. On each (by default there is only one), click the wrench on the right and toggle Tidal on.
 11. Optional: To prevent Lidarr from downloading all track files into the base artist folder rather than into their own separate album folder, go into the Media Management settings and enable Rename Tracks. You can change the formats to your liking, but it helps to let each album have their own folder.
+
+## Track-count validation
+
+By default, the indexer rejects a Tidal release when its catalog track count is below the minimum or above the maximum of Lidarr's eligible MusicBrainz editions. With **Any Release OK** disabled, only monitored editions are eligible. With it enabled, all editions are eligible.
+
+- Rejected results stay visible in interactive search, with the reason; they can still be grabbed manually.
+- The advanced Tidal indexer setting **Allow Incomplete Releases** disables the minimum-count rejection but not the maximum-count rejection.
+- Unknown counts, unknown eligible edition counts, or ambiguous album mappings are not rejected by this check.
+- Counts are taken from Tidal's existing album search metadata; no extra per-track API requests are made. Matching counts do not guarantee that individual titles match, that tracks are streamable, or that Lidarr will import the release successfully.
+- When replacing the upstream plugin, back up your Lidarr configuration first and avoid loading both Tidal variants at the same time.
 
 ## Known Issues
 - Search results provide an estimated file size instead of an actual one

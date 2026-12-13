@@ -30,6 +30,9 @@ namespace NzbDrone.Core.Indexers.Tidal
         [FieldDefinition(2, Type = FieldType.Number, Label = "Early Download Limit", Unit = "days", HelpText = "Time before release date Lidarr will download from this indexer, empty is no limit", Advanced = true)]
         public int? EarlyReleaseLimit { get; set; }
 
+        [FieldDefinition(3, Label = "Allow Incomplete Releases", Type = FieldType.Checkbox, HelpText = "Allow automatic grabs even when Tidal lists fewer tracks than the shortest eligible album edition. Rejected results remain visible in interactive search and can still be grabbed by hand.", Advanced = true)]
+        public bool AllowIncompleteReleases { get; set; }
+
         // this is hardcoded so this doesn't need to exist except that it's required by the interface
         public string BaseUrl { get; set; } = "";
 

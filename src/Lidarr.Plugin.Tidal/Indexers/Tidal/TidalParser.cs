@@ -75,7 +75,7 @@ namespace NzbDrone.Core.Indexers.Tidal
             }
         }
 
-        private static ReleaseInfo ToReleaseInfo(TidalSearchResponse.Album x, AudioQuality bitrate)
+        private ReleaseInfo ToReleaseInfo(TidalSearchResponse.Album x, AudioQuality bitrate)
         {
             var publishDate = DateTime.UtcNow;
             var year = 0;
@@ -92,8 +92,10 @@ namespace NzbDrone.Core.Indexers.Tidal
 
             var url = x.Url;
 
-            var result = new ReleaseInfo
+            var result = new TidalReleaseInfo
             {
+                TrackCount = x.NumberOfTracks,
+                AllowIncompleteReleases = Settings?.AllowIncompleteReleases ?? false,
                 Guid = $"Tidal-{x.Id}-{bitrate}",
                 Artist = x.Artists.First().Name,
                 Album = x.Title,
