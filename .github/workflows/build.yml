@@ -20,6 +20,7 @@ env:
   PLUGIN_VERSION: 10.2.0.${{ github.run_number }}
   MINIMUM_LIDARR_VERSION: 3.0.0.4855
   DOTNET_VERSION: 8.0.405
+  WarningsNotAsErrors: NU1902
 
 jobs:
   build:
@@ -50,14 +51,22 @@ jobs:
           sed -i'' -e "s/<AssemblyVersion>[0-9.*]\+<\/AssemblyVersion>/<AssemblyVersion>$PLUGIN_VERSION<\/AssemblyVersion>/g" src/Directory.Build.props
           sed -i'' -e "s/<AssemblyConfiguration>[\$()A-Za-z-]\+<\/AssemblyConfiguration>/<AssemblyConfiguration>${{ steps.gen_meta.outputs.branch }}<\/AssemblyConfiguration>/g" src/Directory.Build.props
           sed -i'' -e "s/<AssemblyVersion>[0-9.*]\+<\/AssemblyVersion>/<AssemblyVersion>$MINIMUM_LIDARR_VERSION<\/AssemblyVersion>/g" ext/Lidarr/src/Directory.Build.props
+      - name: Preserve pinned Lidarr build compatibility
+        run: |
+          # Lidarr.Core is only used as a build reference and by synthetic tests.
+          # The released archive contains no Lidarr or ImageSharp assemblies.
+          # Keep the upstream ImageSharp audit findings visible as warnings in
+          # that project, rather than changing the host's dependency versions.
+          sed -i '/<TargetFrameworks>net8.0<\/TargetFrameworks>/a\    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1903</WarningsNotAsErrors>' ext/Lidarr/src/NzbDrone.Core/Lidarr.Core.csproj
       - name: Build
         run: |
-          dotnet restore src/*.sln /p:WarningsNotAsErrors="NU1902"
-          dotnet build src/*.sln /p:WarningsNotAsErrors="NU1902" -c Release -f ${{ matrix.framework }}
+          dotnet restore src/*.sln
+          dotnet build src/*.sln -c Release -f ${{ matrix.framework }}
       - name: Test track-count validation
         run: |
-          dotnet restore tests/CompletenessChecks/CompletenessChecks.csproj --configfile src/NuGet.config /p:WarningsNotAsErrors="NU1902"
-          dotnet run --project tests/CompletenessChecks/CompletenessChecks.csproj --no-restore -c Release /p:WarningsNotAsErrors="NU1902"
+          dotnet restore tests/CompletenessChecks/CompletenessChecks.csproj --configfile src/NuGet.config
+          dotnet build tests/CompletenessChecks/CompletenessChecks.csproj --no-restore -c Release
+          dotnet run --project tests/CompletenessChecks/CompletenessChecks.csproj --no-build -c Release
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
